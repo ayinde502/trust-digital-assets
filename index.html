@@ -1,0 +1,350 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trust Investment Funds</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #071426;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+.container {
+  max-width: 750px;
+  margin: auto;
+}
+
+header {
+  padding: 20px 0;
+}
+
+header h2 {
+  color: #36a3ff;
+}
+
+.subtitle {
+  color: #9aadc4;
+  font-size: 13px;
+}
+
+.card {
+  background: #12243b;
+  border: 1px solid #263c58;
+  padding: 20px;
+  border-radius: 12px;
+  margin: 15px 0;
+}
+
+.total {
+  background: linear-gradient(120deg, #0752a0, #102c50);
+}
+
+.total h1 {
+  font-size: 32px;
+  margin: 10px 0;
+}
+
+.asset {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+
+.asset h3 {
+  margin-bottom: 5px;
+}
+
+.balance {
+  font-size: 22px;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.price {
+  color: #a9bfd7;
+  font-size: 13px;
+}
+
+input {
+  width: 100%;
+  padding: 13px;
+  margin: 10px 0;
+  background: #071426;
+  border: 1px solid #344d6c;
+  border-radius: 7px;
+  color: white;
+}
+
+button {
+  background: #1685ff;
+  color: white;
+  border: none;
+  padding: 13px 18px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+button:hover {
+  background: #0868d0;
+}
+
+.refresh {
+  width: 100%;
+  margin: 10px 0;
+}
+
+.status {
+  color: #a9bfd7;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  color: #8298b2;
+  font-size: 12px;
+  text-align: center;
+  margin-top: 30px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+  <h2>TRUST INVESTMENT FUNDS</h2>
+  <p class="subtitle">Cryptocurrency Portfolio Dashboard</p>
+</header>
+
+<div class="card total">
+  <p>Total Portfolio Value</p>
+  <h1 id="totalValue">$0.00</h1>
+  <p class="subtitle">Calculated from verified wallet balances</p>
+</div>
+
+<div class="card">
+  <div class="asset">
+    <div>
+      <h3>Bitcoin (BTC)</h3>
+      <p class="price" id="btcPrice">Price: Loading...</p>
+    </div>
+    <div>₿</div>
+  </div>
+
+  <p class="balance" id="btcBalance">0.00000000 BTC</p>
+  <p class="price" id="btcValue">Value: $0.00</p>
+</div>
+
+<div class="card">
+  <div class="asset">
+    <div>
+      <h3>Ethereum (ETH)</h3>
+      <p class="price" id="ethPrice">Price: Loading...</p>
+    </div>
+    <div>Ξ</div>
+  </div>
+
+  <p class="balance" id="ethBalance">0.00000000 ETH</p>
+  <p class="price" id="ethValue">Value: $0.00</p>
+</div>
+
+<div class="card">
+  <h3>Connect Public Wallet Addresses</h3>
+
+  <label>Bitcoin Address</label>
+  <input id="btcAddress"
+    placeholder="Enter your public BTC address">
+
+  <label>Ethereum Address</label>
+  <input id="ethAddress"
+    placeholder="Enter your public ETH address">
+
+  <button class="refresh" onclick="refreshDashboard()">
+    Refresh Wallet Balances
+  </button>
+
+  <p class="status" id="status">
+    Enter your public wallet addresses to begin.
+  </p>
+</div>
+
+<p class="footer">
+  Read-only portfolio tracker. Blockchain balances and market prices
+  are retrieved from external data services. No deposits, withdrawals
+  or wallet transactions are supported.
+</p>
+
+</div>
+
+<script>
+
+let btcAmount = 0;
+let ethAmount = 0;
+let btcUSD = 0;
+let ethUSD = 0;
+
+function money(value) {
+  return "$" + value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+async function getPrices() {
+
+  const [btcResponse, ethResponse] = await Promise.all([
+    fetch("https://api.coinpaprika.com/v1/tickers/btc-bitcoin"),
+    fetch("https://api.coinpaprika.com/v1/tickers/eth-ethereum")
+  ]);
+
+  if (!btcResponse.ok || !ethResponse.ok) {
+    throw new Error("Could not retrieve market prices.");
+  }
+
+  const btcData = await btcResponse.json();
+  const ethData = await ethResponse.json();
+
+  btcUSD = btcData.quotes.USD.price;
+  ethUSD = ethData.quotes.USD.price;
+
+  document.getElementById("btcPrice").innerText =
+    "Price: " + money(btcUSD);
+
+  document.getElementById("ethPrice").innerText =
+    "Price: " + money(ethUSD);
+}
+
+async function getBTC(address) {
+
+  const response = await fetch(
+    "https://mempool.space/api/address/" +
+    encodeURIComponent(address)
+  );
+
+  if (!response.ok) {
+    throw new Error("Bitcoin address lookup failed.");
+  }
+
+  const data = await response.json();
+
+  const confirmed =
+    data.chain_stats.funded_txo_sum -
+    data.chain_stats.spent_txo_sum;
+
+  const pending =
+    data.mempool_stats.funded_txo_sum -
+    data.mempool_stats.spent_txo_sum;
+
+  return (confirmed + pending) / 100000000;
+}
+
+async function getETH(address) {
+
+  if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
+    throw new Error("Invalid Ethereum address format.");
+  }
+
+  const response = await fetch(
+    "https://ethereum-rpc.publicnode.com",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        method: "eth_getBalance",
+        params: [address, "latest"],
+        id: 1
+      })
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Ethereum lookup failed.");
+  }
+
+  const data = await response.json();
+
+  if (data.error || !data.result) {
+    throw new Error("Ethereum balance unavailable.");
+  }
+
+  return Number(BigInt(data.result)) / 1e18;
+}
+
+async function refreshDashboard() {
+
+  const btcAddress =
+    document.getElementById("btcAddress").value.trim();
+
+  const ethAddress =
+    document.getElementById("ethAddress").value.trim();
+
+  const status = document.getElementById("status");
+
+  if (!btcAddress || !ethAddress) {
+    status.innerText =
+      "Please enter both public wallet addresses.";
+    return;
+  }
+
+  status.innerText =
+    "Connecting to Bitcoin and Ethereum networks...";
+
+  try {
+
+    const results = await Promise.all([
+      getBTC(btcAddress),
+      getETH(ethAddress),
+      getPrices()
+    ]);
+
+    btcAmount = results[0];
+    ethAmount = results[1];
+
+    const btcTotal = btcAmount * btcUSD;
+    const ethTotal = ethAmount * ethUSD;
+
+    document.getElementById("btcBalance").innerText =
+      btcAmount.toFixed(8) + " BTC";
+
+    document.getElementById("ethBalance").innerText =
+      ethAmount.toFixed(8) + " ETH";
+
+    document.getElementById("btcValue").innerText =
+      "Value: " + money(btcTotal);
+
+    document.getElementById("ethValue").innerText =
+      "Value: " + money(ethTotal);
+
+    document.getElementById("totalValue").innerText =
+      money(btcTotal + ethTotal);
+
+    status.innerText =
+      "Wallet balances and prices updated successfully.";
+
+  } catch (error) {
+
+    status.innerText =
+      "Update failed: " + error.message;
+
+  }
+}
+
+</script>
+
+</body>
+</html>
